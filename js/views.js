@@ -6,6 +6,7 @@ import { metronome, cue } from './audio.js';
 import { esc, el, toast, go } from './ui.js';
 import { sync, syncConfigured } from './sync.js';
 import { enableReorder } from './reorder.js';
+import * as rec from './recorder.js';
 import { classify, isVideo, playVideo, openExternal, videoOpen, videoCommand, closeVideo } from './links.js';
 
 // ---- menu -------------------------------------------------------------------------
@@ -18,10 +19,12 @@ export function menuView(root) {
     <a class="tile hot" href="#/tuner"><b>Tuner</b><small>chromatic · standard</small></a>
     <a class="tile" href="#/roll"><b>Roll</b><small>random key · interval · position</small></a>
     <a class="tile" href="#/history"><b>History</b><small>${store.logEntries().length} entries</small></a>
+    <a class="tile" href="#/recordings"><b>Recordings</b><small>listen back · save a copy</small></a>
     <a class="tile wide quiet" href="#/settings"><b>Settings</b><small>${syncConfigured() ? 'sync on' : 'sync not set up'} · voice · sounds</small></a>
   </div>`));
   return {
     title: 'Ember',
+    voice: ['one … six — open that topic (or say its name: songs, technique…)', 'triads · tuner · roll · history · recordings · settings'],
     handle(cmd) {
       if (cmd.type === 'index' && cmd.n >= 1 && cmd.n <= store.TOPICS.length) { go(`#/topic/${store.TOPICS[cmd.n - 1].id}`); return true; }
       return false;
@@ -85,11 +88,33 @@ export function topicView(root, { id, n }) {
   const open = (i) => flat[i] && go(`#/item/${encodeURIComponent(flat[i].id)}`);
   if (n) setTimeout(() => open(n - 1));
 
+  // "move five to two": reorder by voice (same result as a long-press drag)
+  function moveItem(from, to) {
+    const ids = rows().map((c) => c.dataset.id);
+    const src = ids[from - 1];
+    const dst = to === 'up' ? from - 1 : to === 'down' ? from + 1 : to === -1 ? ids.length : to;
+    if (!src || !dst || dst < 1 || dst > ids.length || dst === from) return false;
+    const target = ids[dst - 1];
+    const gs = [...wrap.querySelectorAll('.grid')].map((g) => ({ section: g.dataset.section, ids: [...g.querySelectorAll('.cell')].map((c) => c.dataset.id) }));
+    const sg = gs.find((g) => g.ids.includes(src));
+    sg.ids.splice(sg.ids.indexOf(src), 1);
+    const tg = gs.find((g) => g.ids.includes(target));
+    tg.ids.splice(tg.ids.indexOf(target) + (dst > from ? 1 : 0), 0, src);
+    store.saveArrangement(id, gs);
+    toast(`Moved “${store.getItem(src)?.name}” to ${dst}`, 'ok');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    return true;
+  }
+
   return {
     title: topic.name,
     cleanup: dispose,
+    voice: ['five (or “number five”) — open item 5', 'next · previous · open · first · last · random',
+      'move five to two · move five up · move five down · move five first · move five last', 'add — new item (the form needs typing)'],
     handle(cmd) {
       switch (cmd.type) {
+        case 'move': return moveItem(cmd.from, cmd.to);
+        case 'add': go(`#/new/${id}`); return true;
         case 'next': select(sel + 1); return true;
         case 'prev': select(sel - 1); return true;
         case 'open': if (sel >= 0) open(sel); else select(0); return true;
@@ -132,6 +157,12 @@ export function itemView(root, { id }) {
       </div>
       <div class="beats">${Array.from({ length: metronome.beats }, (_, i) => `<i data-b="${i}"></i>`).join('')}</div>
       <button class="btn big" id="mtoggle">${metronome.running ? 'Stop' : 'Start'} metronome</button>
+    </section>
+
+    <section class="card recs">
+      <div class="rhead"><h3>Recordings</h3><button class="btn rec" id="recbtn">● Record</button></div>
+      <ul class="clips" id="clips"></ul>
+      <p class="hint">Say “Ember, record” to start or stop, “Ember, listen” for the last take. Recordings stay on this device; ⤓ saves a copy.</p>
     </section>
 
     <section class="card log">
@@ -213,13 +244,38 @@ export function itemView(root, { id }) {
     card.querySelectorAll('.beats i').forEach((x, i) => x.classList.toggle('on', i === b));
   };
 
-  paintMetro(); paintForm(); paintHist();
+  // recordings
+  function paintRec() {
+    const on = rec.recording();
+    $('#recbtn').textContent = on ? `■ Stop · ${rec.fmtDur(rec.elapsed())}` : '● Record';
+    $('#recbtn').classList.toggle('on', on);
+  }
+  const loadClips = () => rec.listClips(id).then((c) => rec.renderClips($('#clips'), c, { esc })).catch(() => {});
+  const offRec = rec.onRecChange(() => { paintRec(); loadClips(); });
+  const recTimer = setInterval(() => rec.recording() && paintRec(), 500);
+  $('#recbtn').onclick = () => rec.toggleRecording({ itemId: id, item: item.name });
+  $('#clips').onclick = (e) => {
+    const b = e.target.closest('.rdel');
+    if (b && confirm('Delete this recording? This can’t be undone.')) rec.removeClip(b.closest('li').dataset.id);
+  };
+
+  paintMetro(); paintForm(); paintHist(); paintRec(); loadClips();
 
   return {
     title: item.name,
     itemId: id,
     refresh: paintMetro,
-    cleanup() { metronome.onBeat = prevBeat; closeVideo(); },
+    cleanup() { metronome.onBeat = prevBeat; closeVideo(); offRec(); clearInterval(recTimer); rec.freeClips($('#clips')); },
+    voice: [
+      'log B · log A one forty · log fail · log B pick — grade, tempo, fingers/pick',
+      'fingers · pick — set the mode before logging',
+      'video · video two · tabs · lesson — then pause · play · close',
+      'record · stop · listen · listen two · delete recording two · save recording',
+      'metronome ninety · start · stop · faster · slower · louder · quieter',
+      ...(item.topic === 'songs' ? ['active · repertoire · setlist — move it between lists, star it'] : []),
+      'next · previous · random · edit · back',
+      'The note field needs typing (or leave it empty)',
+    ],
     handle(cmd) {
       if (videoOpen()) {
         if (cmd.type === 'media') return videoCommand(cmd.action);
@@ -229,6 +285,16 @@ export function itemView(root, { id }) {
         case 'link': return openLink(cmd.kind, cmd.n);
         case 'log': doLog(cmd); return true;
         case 'mode': form.mode = cmd.mode; paintForm(); return true;
+        case 'edit': go(`#/edit/${encodeURIComponent(id)}`); return true;
+        case 'active':
+        case 'setlist': {
+          if (item.topic !== 'songs') return false;
+          const cur = store.getItem(id);
+          const patch = cmd.type === 'active' ? { active: cmd.on, ...(!cmd.on && cur.section === 'Active' && { section: 'Repertoire' }) } : { setlist: !cur.setlist };
+          store.saveItem({ ...cur, ...patch });
+          toast(cmd.type === 'active' ? (cmd.on ? 'Moved to Active' : 'Moved to Repertoire') : (patch.setlist ? 'Added to the setlist ★' : 'Removed from the setlist'), 'ok');
+          return true;
+        }
         case 'next': if (siblings[pos + 1]) go(`#/item/${encodeURIComponent(siblings[pos + 1].id)}`); return !!siblings[pos + 1];
         case 'prev': if (siblings[pos - 1]) go(`#/item/${encodeURIComponent(siblings[pos - 1].id)}`); return !!siblings[pos - 1];
         case 'open': if (item.kind === 'triad') go(`#/triads/${encodeURIComponent(id)}`); return item.kind === 'triad';
@@ -243,6 +309,7 @@ export function itemView(root, { id }) {
 
 export function historyView(root) {
   const entries = store.logEntries();
+  const num = new Map(entries.map((e, i) => [e, i + 1]));
   const byDay = new Map();
   for (const e of entries) {
     const d = new Date(e.date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
@@ -250,9 +317,50 @@ export function historyView(root) {
     byDay.get(d).push(e);
   }
   root.append(el(`<div class="list">${entries.length ? '' : '<p class="empty">Nothing logged yet. Open an item and log a practice — or say “Ember, log B”.</p>'}
-    ${[...byDay].map(([d, es]) => `<h3 class="sec">${esc(d)}</h3>${es.map((e) => `<a class="row" href="#/item/${encodeURIComponent(e.itemId)}"><span class="main"><b dir="auto">${esc(e.item || e.itemId)}</b></span><span class="meta">${esc(store.describeLog(e))}</span></a>`).join('')}`).join('')}
+    ${[...byDay].map(([d, es]) => `<h3 class="sec">${esc(d)}</h3>${es.map((e) => `<a class="row" href="#/item/${encodeURIComponent(e.itemId)}"><span class="main"><i class="hn">${num.get(e)}</i><b dir="auto">${esc(e.item || e.itemId)}</b></span><span class="meta">${esc(store.describeLog(e))}</span></a>`).join('')}`).join('')}
   </div>`));
-  return { title: 'History', handle: () => false };
+  return {
+    title: 'History',
+    voice: ['three (or “number three”) — open the song of entry 3', 'undo — remove the last log entry'],
+    handle(cmd) {
+      if (cmd.type !== 'index') return false;
+      const e = entries[cmd.n < 0 ? entries.length - 1 : cmd.n - 1];
+      if (e) go(`#/item/${encodeURIComponent(e.itemId)}`);
+      return !!e;
+    },
+  };
+}
+
+// ---- recordings ---------------------------------------------------------------------
+
+export function recordingsView(root) {
+  const v = el(`<div class="list">
+    <section class="card recs">
+      <div class="rhead"><h3>All recordings</h3><button class="btn rec" id="recbtn">● Record session</button></div>
+      <ul class="clips" id="clips"></ul>
+      <p class="hint">Recordings stay on this device (not in the Google Sheet); ⤓ saves a copy. Start one from a song to file it under that song.</p>
+    </section></div>`);
+  root.append(v);
+  const $ = (q) => v.querySelector(q);
+  const paint = () => {
+    $('#recbtn').textContent = rec.recording() ? `■ Stop · ${rec.fmtDur(rec.elapsed())}` : '● Record session';
+    $('#recbtn').classList.toggle('on', rec.recording());
+  };
+  const load = () => rec.listClips().then((c) => rec.renderClips($('#clips'), c, { showItem: true, esc })).catch(() => {});
+  const off = rec.onRecChange(() => { paint(); load(); });
+  const t = setInterval(() => rec.recording() && paint(), 500);
+  $('#recbtn').onclick = () => rec.toggleRecording({ itemId: null, item: 'Practice session' });
+  $('#clips').onclick = (e) => {
+    const b = e.target.closest('.rdel');
+    if (b && confirm('Delete this recording? This can’t be undone.')) rec.removeClip(b.closest('li').dataset.id);
+  };
+  paint(); load();
+  return {
+    title: 'Recordings',
+    voice: ['listen · listen three — play a take (1 = newest)', 'pause · play · stop', 'delete recording three · save recording three', 'record — record a session (not filed under a song)'],
+    cleanup() { off(); clearInterval(t); rec.freeClips($('#clips')); },
+    handle: () => false,
+  };
 }
 
 // ---- settings -----------------------------------------------------------------------
@@ -287,10 +395,12 @@ export function settingsView(root, _p, { restartVoice }) {
       <h3>Voice commands</h3>
       <ul>
         <li><b>Ember</b> … then within a few seconds a command (or say both together)</li>
+        <li><b>help</b> — shows what you can say on the current screen</li>
         <li><b>songs · technique · fretboard · chords · ear · improvisation</b> — open a topic (“songs three” opens item 3)</li>
         <li><b>next · previous · open · number 5 · first · last · random</b></li>
         <li><b>log B · log A one forty · log fail · log B pick</b> — log the open item</li>
         <li><b>video · video two · lesson · tabs (or link)</b> — videos play inside Ember; then <b>pause · play · close</b></li>
+        <li><b>record · stop recording · listen</b> — record the open song (or the session); “listen” plays the last take</li>
         <li><b>metronome · metronome ninety · start · stop · faster · slower · faster ten · tempo 120</b></li>
         <li><b>triads · random triads · walk · window seven · show · hide · notes · roles · string set two</b></li>
         <li><b>tuner · chromatic · standard</b> — in standard mode “string six” … “string one” locks a string</li>
@@ -326,7 +436,13 @@ export function settingsView(root, _p, { restartVoice }) {
     if (!f) return;
     try { store.importJSON(await f.text()); toast('Imported', 'ok'); } catch { toast('That file is not an Ember backup', 'err'); }
   };
-  return { title: 'Settings', handle: () => false };
+  const paintVol = () => { $('#cvol').value = store.settings().cueVolume; $('#kvol').value = store.settings().clickVolume; };
+  return {
+    title: 'Settings',
+    voice: ['louder · quieter — metronome volume', 'backup — save a backup file', 'sync', 'The sync URL and key need typing (once)'],
+    refresh: paintVol,
+    handle: () => false,
+  };
 }
 
 // ---- item editor -----------------------------------------------------------------------
@@ -371,5 +487,18 @@ export function editView(root, { id, topic }) {
     store.saveItem({ ...it, deleted: true });
     go(`#/topic/${it.topic}`);
   });
-  return { title: id ? 'Edit item' : 'New item', handle: () => false };
+  return {
+    title: id ? 'Edit item' : 'New item',
+    voice: ['tempo one twenty — target tempo', ...(it.topic === 'songs' ? ['active · setlist — tick or untick'] : []), 'save · back (cancel)', 'Name, section, note and links need typing'],
+    handle(cmd) {
+      const f = v.elements;
+      switch (cmd.type) {
+        case 'tempo': f.bpm.value = cmd.bpm; return true;
+        case 'active': if (!f.active) return false; f.active.checked = cmd.on; return true;
+        case 'setlist': if (!f.setlist) return false; f.setlist.checked = !f.setlist.checked; return true;
+        case 'save': v.requestSubmit(); return true;
+      }
+      return false;
+    },
+  };
 }

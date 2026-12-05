@@ -351,3 +351,27 @@ body.dragging { user-select: none; -webkit-user-select: none; touch-action: none
 .tref { display: flex; align-items: center; gap: 10px; }
 .tref > div { flex: 1; text-align: center; display: flex; flex-direction: column; }
 .tref small { color: var(--muted); }
+
+/* recorder */
+.rpill { background: var(--surface2); border: 1px solid #7a3214; border-radius: 99px; padding: 4px 12px; font-weight: 600; color: #ff9a7a; font-variant-numeric: tabular-nums; }
+.rhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.btn.rec { color: #ff9a7a; border-color: #7a3214; font-variant-numeric: tabular-nums; }
+.btn.rec.on { background: #3a160c; color: #ffc2a8; animation: breathe 3.2s ease-in-out infinite; }
+.clips { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.clips li { display: flex; flex-direction: column; gap: 6px; padding: 8px 2px; border-top: 1px solid #2a160d; }
+.clips li.empty { border: 0; }
+.rmeta { display: flex; align-items: center; gap: 10px; }
+.rmeta > span { flex: 1; color: var(--muted); font-size: 14px; }
+.rmeta > a[href^="#"], .rmeta > b { font-weight: 550; color: var(--text, inherit); text-decoration: none; }
+.rmeta > a[href^="#"] + span, .rmeta > b + span { flex: 1; }
+.rsave, .rdel { background: none; border: 0; color: var(--muted); font-size: 20px; width: 36px; height: 36px; display: grid; place-items: center; text-decoration: none; cursor: pointer; }
+.clips audio { width: 100%; height: 40px; }
+
+/* voice help sheet + numbers for spoken picks */
+.vhelp { position: fixed; inset: 0; z-index: 20; background: #0d0705e6; display: grid; place-items: end center; padding: 16px; overflow-y: auto; }
+.vhelp .sheet { width: min(560px, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 16px 18px calc(16px + env(safe-area-inset-bottom)); }
+.vhelp h3 { margin: 0 0 4px; color: var(--ember-hot); }
+.vhelp h4 { margin: 12px 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.vhelp ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+.cn, .hn { font-style: normal; color: var(--ember-hot); font-weight: 650; font-variant-numeric: tabular-nums; min-width: 1.6em; }
+.hn { display: inline-block; margin-right: 8px; }

@@ -24,7 +24,9 @@ const OTHER_WORDS = [
   'undo', 'cancel', 'never', 'mind', 'roll', 'key', 'interval', 'position', 'progression', 'first',
   'last', 'sync', 'hundred', 'and', 'notes', 'roles', 'string', 'strings', 'set', 'up', 'down', 'by',
   'video', 'watch', 'tabs', 'tab', 'link', 'lesson', 'play', 'pause', 'resume',
-  'tuner', 'tune', 'tuning', 'chromatic', 'standard',
+  'tuner', 'tune', 'tuning', 'chromatic', 'standard', 'record', 'recording', 'recordings', 'listen',
+  'help', 'commands', 'louder', 'quieter', 'backup', 'reference', 'higher', 'lower', 'auto', 'move', 'to',
+  'edit', 'save', 'add', 'new', 'active', 'repertoire', 'setlist', 'delete',
 ];
 
 /** Words for a restricted-vocabulary recogniser (plus "[unk]" for everything else). */
@@ -71,13 +73,53 @@ const firstNumber = (words) => {
 
 /** Parse the words after the wake word. */
 export function parseCommand(text) {
-  const words = String(text).toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean);
+  let words = String(text).toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean);
+  // "to" and "two" sound the same: outside "move … to …" it is the number
+  if (!words.includes('move')) words = words.map((w) => (w === 'to' ? 'two' : w));
   const has = (...ws) => ws.some((w) => words.includes(w));
   if (!words.length) return null;
 
   if (has('cancel') || (has('never') && has('mind'))) return { type: 'cancel' };
   if (has('undo')) return { type: 'undo' };
   if (has('sync')) return { type: 'sync' };
+  if (has('help', 'commands')) return { type: 'help' };
+  if (has('louder', 'quieter')) return { type: 'volume', delta: has('louder') ? 0.1 : -0.1 };
+  if (has('backup')) return { type: 'backup' };
+  if (has('reference')) {
+    const n = firstNumber(words);
+    return n ? { type: 'a4', hz: n } : { type: 'a4', delta: has('down', 'lower') ? -1 : 1 };
+  }
+  if (has('higher', 'lower')) return { type: 'a4', delta: has('higher') ? 1 : -1 };
+  if (has('auto')) return { type: 'auto' };
+  if (has('move')) { // "move five to two", "move five up/down/first/last"
+    const rest = words.slice(words.indexOf('move') + 1);
+    let t = rest.indexOf('to');
+    if (t < 0) t = rest.indexOf('two', 1); // heard "move five two two"
+    const from = firstNumber(t >= 0 ? rest.slice(0, t) : rest);
+    let to = t >= 0 ? firstNumber(rest.slice(t + 1)) : null;
+    if (has('first')) to = 1;
+    if (has('last')) to = -1;
+    if (has('up')) to = 'up';
+    if (has('down')) to = 'down';
+    return from ? { type: 'move', from, to } : null;
+  }
+
+  // recorder: "record" toggles, "stop recording", "listen" / "play recording" = last take
+  if (has('recordings')) return { type: 'nav', to: 'recordings' };
+  if (has('record', 'recording')) {
+    const n = firstNumber(words) || 1;
+    if (has('delete')) return { type: 'clip', action: 'delete', n };
+    if (has('save')) return { type: 'clip', action: 'save', n };
+    if (has('stop')) return { type: 'record', on: false };
+    if (has('play', 'listen')) return { type: 'playback', n };
+    return { type: 'record', on: has('start') ? true : null };
+  }
+  if (has('listen')) return { type: 'playback', n: firstNumber(words) || 1 };
+  if (has('edit')) return { type: 'edit' };
+  if (has('save')) return { type: 'save' };
+  if (has('add', 'new')) return { type: 'add' };
+  if (has('active', 'repertoire')) return { type: 'active', on: has('active') };
+  if (has('setlist')) return { type: 'setlist' };
 
   // links on the open item: "video", "video two", "tabs", "link", "lesson"
   if (has('video', 'watch')) return { type: 'link', kind: 'video', n: firstNumber(words) || 1 };
@@ -131,6 +173,8 @@ export function parseCommand(text) {
   if (has('window', 'fret')) {
     const n = firstNumber(words);
     if (n != null) return { type: 'window', start: n };
+    if (has('up', 'down')) return { type: 'windowStep', d: has('up') ? 1 : -1 };
+    return { type: 'method', method: 'window' };
   }
   if (has('walk')) return { type: 'walk' };
   if (has('show')) return { type: 'show', on: true };

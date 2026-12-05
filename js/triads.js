@@ -125,6 +125,8 @@ export function triadsView(root, { id }) {
   return {
     title: item ? item.name : 'Triad trainer',
     itemId: item?.id,
+    voice: ['next · previous · walk · random', 'window seven · window up · window down', 'window — 4-fret window method · string set two — string-set method',
+      'show · hide · notes · roles', ...(item ? ['log B … logs this exercise'] : [])],
     handle(cmd) {
       switch (cmd.type) {
         case 'next': next(); return true;
@@ -133,6 +135,8 @@ export function triadsView(root, { id }) {
         case 'walk': s.mode = 'walk'; s.start = 0; s.shown = true; render(); return true;
         case 'show': s.shown = cmd.on; render(); return true;
         case 'window': s.start = Math.max(0, Math.min(MAX_START, cmd.start)); render(); return true;
+        case 'windowStep': s.start = Math.max(0, Math.min(MAX_START, s.start + cmd.d)); render(); return true;
+        case 'method': s.method = cmd.method; render(); return true;
         case 'labels': s.labels = cmd.labels; store.setSettings({ labels: s.labels }); render(); return true;
         case 'stringSet': s.method = 'strings'; if (cmd.top >= 1 && cmd.top <= 4) s.setIdx = cmd.top - 1; render(); return true;
       }
@@ -173,6 +177,7 @@ export function rollView(root, { what }) {
 
   return {
     title: 'Roll',
+    voice: ['random key · random interval · random position · random progression', 'open — practice the progression in the triad trainer'],
     handle(cmd) {
       if (cmd.type === 'roll') { roll(cmd.what); return true; }
       if (cmd.type === 'open' && last) { sendToTrainer(last); location.hash = '#/triads'; return true; }

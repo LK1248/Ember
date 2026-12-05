@@ -174,6 +174,7 @@ export function tunerView(root, { mode: modeParam }) {
 
   return {
     title: 'Tuner',
+    voice: ['chromatic · standard', 'string six … string one — lock a string (standard) · auto — unlock', 'reference four forty two · higher · lower — A4 pitch'],
     cleanup() {
       clearInterval(timer);
       try { src?.disconnect(); } catch { /* ignore */ }
@@ -181,6 +182,8 @@ export function tunerView(root, { mode: modeParam }) {
     },
     handle(cmd) {
       if (cmd.type === 'tunerMode') { setMode(cmd.mode); return true; }
+      if (cmd.type === 'a4') { setA4(cmd.hz ?? s.a4 + cmd.delta); return true; }
+      if (cmd.type === 'auto') { s.lock = null; paintMode(); return true; }
       if (cmd.type === 'stringSet' || cmd.type === 'index') {
         const n = cmd.type === 'index' ? cmd.n : cmd.top;
         if (s.mode === 'standard' && n >= 1 && n <= 6) { s.lock = 6 - n; paintMode(); return true; }

@@ -8,13 +8,14 @@
   <link rel="icon" href="img/ember.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="img/icon-192.png">
-  <link rel="stylesheet" href="css/style.css?v=4">
+  <link rel="stylesheet" href="css/style.css?v=6">
 </head>
 <body>
   <div id="app" class="at-home">
     <header id="hdr">
       <button class="homebtn" aria-label="Home"><img src="img/ember.svg" alt=""></button>
       <span class="title"></span>
+      <button class="rpill" hidden aria-label="Stop recording"></button>
       <button class="mpill" hidden></button>
       <button class="mic" aria-label="Voice status" data-state="cold"></button>
     </header>
@@ -28,6 +29,6 @@
     <main id="view"></main>
   </div>
   <div id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="js/main.js?v=4"></script>
+  <script type="module" src="js/main.js?v=6"></script>
 </body>
 </html>

@@ -18,6 +18,10 @@ Sibling project in style: C:\LK\Dev\Sandbox\VoiceCoach.
 - `voice.js`: Vosk offline recogniser (vosk-browser from jsDelivr, model from ccoreilly.github.io) with a
   restricted grammar = `commands.js` VOCABULARY; fallback engine = Chrome Web Speech.
 - `commands.js` parser (spoken numbers: "one forty five" = 145, "one oh five" = 105).
+- Voice-first rule (user): every control must have a voice equivalent. Each view returns `voice: [...]`
+  lines that "Ember, help" shows (main.js `showHelp`, plus the ANYWHERE list). When adding a control, add
+  its command + a help line. Only free-text fields (names, notes, links, sync URL/key) need typing.
+  "to"/"two" sound alike: the parser reads "to" as two except inside "move N to M".
 - `theory.js` chords/keys/triad shapes; `fretboard.js` SVG (high e on top). String sets are listed low
   string first ([3,2,1]); bass = first element.
 - `links.js`: item links → video (YouTube, not "lesson"), lesson, tabs (everything else). Videos play in an
@@ -35,6 +39,11 @@ Sibling project in style: C:\LK\Dev\Sandbox\VoiceCoach.
   50 ms, median of 5, A4 reference 430–450 (settings `a4`, `tunerMode`). Opens its own mic stream with
   echo cancellation / noise suppression / AGC OFF (they distort pitch); stops it on leaving the view.
   Test with a fake `getUserMedia` returning an oscillator MediaStream (sawtooth ≈ guitar harmonics).
+- `recorder.js`: MediaRecorder practice recordings (processing off, opus 128k), one at a time and kept
+  running across screens; filed under the item it started on, else "Practice session". Clips live in
+  IndexedDB `ember-rec` on the device only (not synced). Voice: "record" toggles, "stop recording",
+  "listen" plays the last take; a plain "stop" with the metronome off stops recording/playback.
+  Header `.rpill` shows elapsed time (tap = stop). `#/recordings` lists all clips.
 - `audio.js` soft cues (no speech — user wants screen-only feedback) and the metronome.
 
 ## User decisions
