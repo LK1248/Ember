@@ -19,6 +19,8 @@ const DEFAULT_SETTINGS = {
   syncKey: '',
   cueVolume: 0.5,
   clickVolume: 0.7,
+  beats: 4,                                    // metronome: 3 (3/4) or 4 (4/4)
+  accents: { 3: [2, 1, 1], 4: [2, 1, 1, 1] },  // per beat: 0 silent, 1 regular, 2 accented
   voice: true,
   engine: 'vosk', // 'vosk' (offline) | 'web' (Chrome speech)
   labels: 'roles',

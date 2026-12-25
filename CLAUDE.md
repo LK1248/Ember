@@ -48,7 +48,8 @@ Sibling project in style: C:\LK\Dev\Sandbox\VoiceCoach.
   IndexedDB `ember-rec` on the device only (not synced). Voice: "record" toggles, "stop recording",
   "listen" plays the last take; a plain "stop" with the metronome off stops recording/playback.
   Header `.rpill` shows elapsed time (tap = stop). `#/recordings` lists all clips.
-- `audio.js` soft cues (no speech — user wants screen-only feedback) and the metronome.
+- `audio.js` soft cues (no speech — user wants screen-only feedback) and the metronome (3/4 or 4/4; per-beat levels
+  0 silent / 1 regular / 2 accented, saved app-wide per time signature in settings `beats`, `accents`).
 
 ## User decisions
 - Home = logo only (img/ember-mark.svg); first tap lights Ember (audio + mic need a gesture), next tap = menu.

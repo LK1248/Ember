@@ -25,6 +25,7 @@ const OTHER_WORDS = [
   'last', 'sync', 'hundred', 'and', 'notes', 'roles', 'string', 'strings', 'set', 'up', 'down', 'by',
   'video', 'watch', 'tabs', 'tab', 'link', 'lesson', 'play', 'pause', 'resume',
   'tuner', 'tune', 'tuning', 'chromatic', 'standard', 'record', 'recording', 'recordings', 'listen',
+  'time', 'beat', 'beats', 'accent', 'accents', 'regular', 'silent',
   'help', 'commands', 'louder', 'quieter', 'backup', 'reference', 'higher', 'lower', 'auto', 'move', 'to',
   'edit', 'save', 'add', 'new', 'active', 'repertoire', 'setlist', 'delete',
 ];
@@ -82,6 +83,19 @@ export function parseCommand(text) {
   if (has('cancel') || (has('never') && has('mind'))) return { type: 'cancel' };
   if (has('undo')) return { type: 'undo' };
   if (has('sync')) return { type: 'sync' };
+  // metronome bar: "three four time", "beat two accent", "accents two one zero one"
+  if (has('accents')) {
+    const levels = words.slice(words.indexOf('accents') + 1).join(' ').replace(/\d+/g, (d) => [...d].join(' ')).split(' ')
+      .filter(isNum).map((w) => (w in UNITS ? UNITS[w] : Number(w)));
+    return levels.length && levels.every((v) => v <= 2) ? { type: 'accents', levels } : null;
+  }
+  if (has('beat')) {
+    const [n, lv] = words.slice(words.indexOf('beat') + 1).filter(isNum).map((w) => (w in UNITS ? UNITS[w] : Number(w)));
+    const level = has('accent') ? 2 : has('regular') ? 1 : has('silent') ? 0 : lv;
+    return n >= 1 && level >= 0 && level <= 2 ? { type: 'accent', beat: n, level } : null;
+  }
+  const bar = words.join(' ').match(/^(?:metronome )?(three|four|3|4) (?:(?:four|4)(?: time)?|beats)$/);
+  if (bar) return { type: 'meter', beats: /three|3/.test(bar[1]) ? 3 : 4 };
   if (has('help', 'commands')) return { type: 'help' };
   if (has('louder', 'quieter')) return { type: 'volume', delta: has('louder') ? 0.1 : -0.1 };
   if (has('backup')) return { type: 'backup' };

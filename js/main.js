@@ -146,6 +146,7 @@ const ANYWHERE = [
   'menu · back · home · history · recordings · settings · tuner · triads · roll',
   'songs · technique · fretboard · chords · ear · improvisation — “songs three” opens item 3',
   'metronome · metronome ninety · start · stop · faster · slower · faster ten · tempo 120 · louder · quieter',
+  'three four time · four four time · beat two accent / regular / silent · accents two one zero one',
   'record · stop recording · listen',
   'undo · sync · backup · cancel · help',
 ];
@@ -233,6 +234,15 @@ function execute(cmd) {
         if (rec.stopPlayback()) return true;
       }
       if (cmd.on === null) metronome.toggle(); else if (cmd.on) metronome.start(); else metronome.stop();
+      break;
+    case 'meter': metronome.setBeats(cmd.beats); break;
+    case 'accent':
+      if (cmd.beat > metronome.beats) return false;
+      metronome.setAccent(cmd.beat - 1, cmd.level);
+      break;
+    case 'accents':
+      if (cmd.levels.length !== metronome.beats) return false;
+      metronome.setAccents(cmd.levels);
       break;
     case 'tempo':
       metronome.setBpm(cmd.bpm);

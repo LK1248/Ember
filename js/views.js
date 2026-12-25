@@ -155,7 +155,11 @@ export function itemView(root, { id }) {
         <div class="bpm"><b id="bpm">${metronome.bpm}</b><small>bpm${item.bpm ? ` · target ${item.bpm}` : ''}</small></div>
         <button class="step" data-d="1">+1</button><button class="step" data-d="5">+5</button>
       </div>
-      <div class="beats">${Array.from({ length: metronome.beats }, (_, i) => `<i data-b="${i}"></i>`).join('')}</div>
+      <div class="beatrow">
+        <div class="seg" id="meter"><button data-n="4">4/4</button><button data-n="3">3/4</button></div>
+        <div class="beats" id="beats"></div>
+      </div>
+      <p class="hint">Tap a beat: 2 accented · 1 regular · 0 silent</p>
       <button class="btn big" id="mtoggle">${metronome.running ? 'Stop' : 'Start'} metronome</button>
     </section>
 
@@ -189,6 +193,8 @@ export function itemView(root, { id }) {
 
   function paintMetro() {
     $('#bpm').textContent = metronome.bpm;
+    card.querySelectorAll('#meter button').forEach((b) => b.classList.toggle('on', Number(b.dataset.n) === metronome.beats));
+    $('#beats').innerHTML = metronome.accents.map((lv, i) => `<button data-b="${i}" class="a${lv}" aria-label="Beat ${i + 1}: ${['silent', 'regular', 'accented'][lv]}"><i></i>${lv}</button>`).join('');
     $('#mtoggle').textContent = `${metronome.running ? 'Stop' : 'Start'} metronome`;
     $('#mtoggle').classList.toggle('on', metronome.running);
     if (metronome.running && !tempoIn.dataset.touched) tempoIn.value = metronome.bpm;
@@ -205,6 +211,14 @@ export function itemView(root, { id }) {
   }
 
   card.querySelectorAll('.step').forEach((b) => b.onclick = () => { metronome.setBpm(metronome.bpm + Number(b.dataset.d)); paintMetro(); });
+  $('#meter').onclick = (e) => { const n = Number(e.target.dataset.n); if (n) { metronome.setBeats(n); paintMetro(); } };
+  $('#beats').onclick = (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const i = Number(b.dataset.b);
+    metronome.setAccent(i, (metronome.accents[i] + 2) % 3); // 2 → 1 → 0 → 2
+    paintMetro();
+  };
   $('#mtoggle').onclick = () => { metronome.toggle(); paintMetro(); };
   card.querySelectorAll('.grade').forEach((b) => b.onclick = () => { form.grade = form.grade === b.dataset.g ? null : b.dataset.g; paintForm(); });
   card.querySelectorAll('#lmode button').forEach((b) => b.onclick = () => { form.mode = b.dataset.m; paintForm(); });
@@ -241,7 +255,7 @@ export function itemView(root, { id }) {
 
   const prevBeat = metronome.onBeat;
   metronome.onBeat = (b) => {
-    card.querySelectorAll('.beats i').forEach((x, i) => x.classList.toggle('on', i === b));
+    card.querySelectorAll('#beats button').forEach((x, i) => x.classList.toggle('on', i === b));
   };
 
   // recordings
@@ -272,6 +286,7 @@ export function itemView(root, { id }) {
       'video · video two · tabs · lesson — then pause · play · close',
       'record · stop · listen · listen two · delete recording two · save recording',
       'metronome ninety · start · stop · faster · slower · louder · quieter',
+      'three four time · four four time · beat two accent / regular / silent',
       ...(item.topic === 'songs' ? ['active · repertoire · setlist — move it between lists, star it'] : []),
       'next · previous · random · edit · back',
       'The note field needs typing (or leave it empty)',
@@ -402,6 +417,7 @@ export function settingsView(root, _p, { restartVoice }) {
         <li><b>video · video two · lesson · tabs (or link)</b> — videos play inside Ember; then <b>pause · play · close</b></li>
         <li><b>record · stop recording · listen</b> — record the open song (or the session); “listen” plays the last take</li>
         <li><b>metronome · metronome ninety · start · stop · faster · slower · faster ten · tempo 120</b></li>
+        <li><b>three four time · four four time · beat two accent (or regular, silent) · accents two one zero one</b></li>
         <li><b>triads · random triads · walk · window seven · show · hide · notes · roles · string set two</b></li>
         <li><b>tuner · chromatic · standard</b> — in standard mode “string six” … “string one” locks a string</li>
         <li><b>random key · random interval · random position · random progression</b></li>

@@ -1,6 +1,6 @@
 // Shared AudioContext, soft non-vocal cues, and a metronome.
 
-import { settings } from './store.js';
+import { settings, setSettings } from './store.js';
 
 let ctx = null;
 export function audioCtx() {
@@ -65,7 +65,8 @@ export function cue(name) {
 
 export const metronome = {
   bpm: 80,
-  beats: 4,
+  get beats() { return settings().beats === 3 ? 3 : 4; },
+  get accents() { return settings().accents[this.beats]; }, // 0 silent, 1 regular, 2 accented
   running: false,
   onBeat: null, // (beatIndex) => void, called roughly on time for visuals
   _timer: null,
@@ -74,6 +75,17 @@ export const metronome = {
 
   setBpm(b) {
     this.bpm = Math.max(30, Math.min(300, Math.round(b)));
+  },
+  /** 3 or 4 beats per bar; a running metronome restarts the bar. Each keeps its own accents. */
+  setBeats(n) {
+    setSettings({ beats: n });
+    this._beat = 0;
+  },
+  setAccents(list) {
+    setSettings({ accents: { ...settings().accents, [this.beats]: list } });
+  },
+  setAccent(i, level) {
+    this.setAccents(this.accents.map((v, j) => (j === i ? level : v)));
   },
   start() {
     if (this.running) return;
@@ -94,8 +106,9 @@ export const metronome = {
   _schedule() {
     const c = audioCtx();
     while (this._next < c.currentTime + 0.12) {
-      this._click(this._next, this._beat % this.beats === 0);
       const beat = this._beat % this.beats;
+      const level = this.accents[beat];
+      if (level) this._click(this._next, level === 2);
       const delay = Math.max(0, (this._next - c.currentTime) * 1000);
       setTimeout(() => this.onBeat && this.onBeat(beat), delay);
       this._next += 60 / this.bpm;

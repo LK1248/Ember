@@ -142,10 +142,15 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .bpm { flex: 1; text-align: center; display: flex; flex-direction: column; }
 .bpm b { font-size: 44px; line-height: 1; font-variant-numeric: tabular-nums; color: var(--ember-hot); }
 .bpm small { color: var(--muted); }
-.beats { display: flex; justify-content: center; gap: 12px; }
-.beats i { width: 14px; height: 14px; border-radius: 50%; background: #3a2016; transition: background .05s; }
-.beats i.on { background: var(--ember-hot); box-shadow: 0 0 12px var(--ember); }
-.beats i:first-child.on { background: var(--gold); }
+.beatrow { display: flex; align-items: center; gap: 12px; }
+.beatrow .seg { flex: none; }
+.beats { flex: 1; display: flex; gap: 6px; }
+.beats button { flex: 1; min-width: 0; height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; padding: 0 0 5px; background: var(--surface2); border: 1px solid var(--line); border-radius: 12px; color: var(--muted); font-size: 13px; font-weight: 600; }
+.beats i { width: 14px; height: 14px; margin: auto 0; border-radius: 50%; background: #8a4a28; box-sizing: border-box; }
+.beats .a2 i { width: 22px; height: 22px; background: var(--ember); }
+.beats .a0 i { background: none; border: 2px solid #5a3020; }
+.beats .on { border-color: var(--ember-hot); background: #4a1d0a; }
+.beats .on i { box-shadow: 0 0 12px var(--ember); }
 #mtoggle.on { background: #3a1a0c; border-color: var(--ember); color: var(--ember-hot); }
 
 .grades { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
