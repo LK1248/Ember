@@ -36,9 +36,13 @@ Sibling project in style: C:\LK\Dev\Sandbox\VoiceCoach.
   duration on log entries (e.g. timer per item / minutes field), then heat = minutes in last 30 days.
 - Apps Script tables: add new columns only at the END (`sheetFor` extends old headers).
 - `tuner.js`: chromatic (default) / standard EADGBE tuner. McLeod NSDF on 2048-sample analyser windows every
-  50 ms, median of 5, A4 reference 430–450 (settings `a4`, `tunerMode`). Opens its own mic stream with
-  echo cancellation / noise suppression / AGC OFF (they distort pitch); stops it on leaving the view.
+  50 ms, median of 5, A4 reference 430–450 (settings `a4`, `tunerMode`). Uses the raw
+  stream from `mic.js` (processing distorts pitch); releases it on leaving the view.
   Test with a fake `getUserMedia` returning an oscillator MediaStream (sawtooth ≈ guitar harmonics).
+- `mic.js` is the ONLY place that calls getUserMedia. A processed (noise suppression etc.) stream can gate
+  every other stream on Android, so recorder/tuner `acquireMic()` a shared raw stream; the voice
+  listener's processed stream is closed meanwhile and Vosk is fed the raw one. The Chrome online engine
+  can't share, so it pauses.
 - `recorder.js`: MediaRecorder practice recordings (processing off, opus 128k), one at a time and kept
   running across screens; filed under the item it started on, else "Practice session". Clips live in
   IndexedDB `ember-rec` on the device only (not synced). Voice: "record" toggles, "stop recording",

@@ -2,6 +2,7 @@
 // several items). Clips are saved in IndexedDB on this device only (too big for the sheet).
 
 import { toast } from './ui.js';
+import { acquireMic, releaseMic, voiceHeld } from './mic.js';
 
 const DB = 'ember-rec', ST = 'clips';
 let dbp = null;
@@ -33,6 +34,7 @@ const saveClip = (clip) => tx('readwrite', (s) => s.put(clip));
 
 // ---- recording --------------------------------------------------------------------
 
+let starting = false;
 let rec = null; // { mr, stream, chunks, start, itemId, item, done }
 const listeners = new Set();
 const notify = (clip) => listeners.forEach((f) => f(clip));
@@ -50,20 +52,21 @@ function pickMime() {
 
 /** Start recording, attached to an item (or to the session when itemId is null). */
 export async function startRecording({ itemId = null, item = 'Practice session' } = {}) {
-  if (rec) return true;
+  if (rec || starting) return true;
   if (!window.MediaRecorder) throw new Error('Recording is not supported in this browser');
-  // music, not speech: no echo cancelling / noise suppression / auto gain
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 },
-  });
+  starting = true;
+  let stream;
+  try { stream = await acquireMic(); } finally { starting = false; }
   navigator.storage?.persist?.().catch(() => {});
   const mime = pickMime();
-  const mr = new MediaRecorder(stream, { ...(mime && { mimeType: mime }), audioBitsPerSecond: 128000 });
+  let mr;
+  try { mr = new MediaRecorder(stream, { ...(mime && { mimeType: mime }), audioBitsPerSecond: 128000 }); }
+  catch (e) { releaseMic(); throw e; }
   const r = { mr, stream, chunks: [], start: Date.now(), itemId, item };
   r.done = new Promise((resolve) => {
     mr.ondataavailable = (e) => e.data.size && r.chunks.push(e.data);
     mr.onstop = async () => {
-      stream.getTracks().forEach((t) => t.stop());
+      releaseMic();
       const ms = Date.now() - r.start;
       const blob = new Blob(r.chunks, { type: mr.mimeType || mime || 'audio/webm' });
       let clip = null;
@@ -102,7 +105,7 @@ export async function toggleRecording(ctx, on = null) {
   if (rec) return true;
   try {
     await startRecording(ctx || {});
-    toast('Recording…', 'ok');
+    toast(voiceHeld() ? 'Recording… voice is paused, tap ■ to stop' : 'Recording…', 'ok');
     return true;
   } catch (e) {
     toast(`Can't record: ${e.message || e.name || e}`, 'err', 5000);

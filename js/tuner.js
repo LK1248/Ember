@@ -3,6 +3,7 @@
 
 import * as store from './store.js';
 import { audioCtx } from './audio.js';
+import { acquireMic, releaseMic } from './mic.js';
 import { NOTES } from './theory.js';
 import { el } from './ui.js';
 
@@ -61,7 +62,7 @@ export function tunerView(root, { mode: modeParam }) {
     a4: store.settings().a4 || 440,
     lock: null,           // index into STRINGS when a string is tapped (standard mode)
   };
-  let stream = null, src = null, analyser = null, timer = null, history = [], lastHeard = 0;
+  let stream = null, gone = false, src = null, analyser = null, timer = null, history = [], lastHeard = 0;
 
   const v = el(`<div class="tuner">
     <div class="tmodes">
@@ -145,9 +146,8 @@ export function tunerView(root, { mode: modeParam }) {
 
   async function start() {
     try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 },
-      });
+      stream = await acquireMic();
+      if (gone) { stream = null; releaseMic(); return; }
     } catch (err) {
       $('#tmsg').textContent = `Microphone not available (${err.name || err}). Allow the microphone for this site and reopen the tuner.`;
       return;
@@ -178,7 +178,9 @@ export function tunerView(root, { mode: modeParam }) {
     cleanup() {
       clearInterval(timer);
       try { src?.disconnect(); } catch { /* ignore */ }
-      stream?.getTracks().forEach((t) => t.stop());
+      gone = true;
+      if (stream) releaseMic();
+      stream = null;
     },
     handle(cmd) {
       if (cmd.type === 'tunerMode') { setMode(cmd.mode); return true; }

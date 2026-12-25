@@ -5,6 +5,7 @@
 
 import { WAKE, VOCABULARY } from './commands.js';
 import { audioCtx } from './audio.js';
+import { attachVoice, detachVoice } from './mic.js';
 
 const VOSK_JS = 'https://cdn.jsdelivr.net/npm/vosk-browser@0.0.8/dist/vosk.js';
 const MODEL_URL = 'https://ccoreilly.github.io/vosk-browser/models/vosk-model-small-en-us-0.15.tar.gz';
@@ -92,9 +93,6 @@ async function startVosk() {
   modelPromise ||= window.Vosk.createModel(MODEL_URL);
   const model = await modelPromise;
 
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
-  });
   const ctx = audioCtx();
   const grammar = JSON.stringify([...new Set(VOCABULARY)].concat('[unk]'));
   const rec = new model.KaldiRecognizer(ctx.sampleRate, grammar);
@@ -104,19 +102,26 @@ async function startVosk() {
     if (p.split(' ').includes(WAKE) && state === 'listening') handlers.onHearing?.(p);
   });
 
-  const src = ctx.createMediaStreamSource(stream);
+  let src = null;
   const proc = ctx.createScriptProcessor(4096, 1, 1);
   proc.onaudioprocess = (e) => { try { rec.acceptWaveform(e.inputBuffer); } catch { /* ignore */ } };
   const mute = ctx.createGain();
   mute.gain.value = 0;
-  src.connect(proc).connect(mute).connect(ctx.destination);
+  proc.connect(mute).connect(ctx.destination);
 
   stopFn = async () => {
-    proc.disconnect(); src.disconnect();
-    stream.getTracks().forEach((t) => t.stop());
+    await detachVoice();
+    proc.disconnect();
     try { rec.remove(); } catch { /* ignore */ }
   };
-  setState('listening');
+  let failed = null;
+  await attachVoice({
+    needsStream: true,
+    pause() { src?.disconnect(); src = null; },
+    resume(stream) { src = ctx.createMediaStreamSource(stream); src.connect(proc); },
+    fail(err) { failed = err; setState('error', String(err?.message || err)); },
+  });
+  if (!failed) setState('listening');
 }
 
 // ---- Chrome speech (fallback) ----------------------------------------------------
@@ -124,7 +129,7 @@ async function startVosk() {
 async function startWeb() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) throw new Error('Speech recognition is not available in this browser');
-  let alive = true;
+  let alive = true, held = false;
   const r = new SR();
   r.lang = 'en-US';
   r.continuous = true;
@@ -132,9 +137,13 @@ async function startWeb() {
   r.onresult = (e) => {
     for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) handleText(e.results[i][0].transcript);
   };
-  r.onend = () => { if (alive) setTimeout(() => { try { r.start(); } catch { /* already started */ } }, 250); };
+  r.onend = () => { if (alive && !held) setTimeout(() => { if (alive && !held) try { r.start(); } catch { /* already started */ } }, 250); };
   r.onerror = (e) => { if (e.error === 'not-allowed') { alive = false; setState('error', 'Microphone blocked'); } };
-  r.start();
-  stopFn = async () => { alive = false; r.abort(); };
-  setState('listening');
+  stopFn = async () => { alive = false; await detachVoice(); r.abort(); };
+  await attachVoice({
+    needsStream: false,
+    pause() { held = true; r.abort(); if (alive) setState('lit'); },
+    resume() { held = false; try { r.start(); } catch { /* still ending: onend restarts it */ } setState('listening'); },
+    fail() {},
+  });
 }
